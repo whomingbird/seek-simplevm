@@ -6,7 +6,7 @@ set, two accounts and, optionally, a FAIRDOMHub investigation copied in.
 
 This repository continues the work of Alain Becam in
 [abecam/prepare-seek4science](https://github.com/abecam/prepare-seek4science).
-Maintainer: Xiaoming Hu (HITS). Goal: a one-click SEEK research environment in SimpleVM.
+Goal: a one-click SEEK research environment in SimpleVM.
 
 SEEK version: **1.18.6** (`fairdom/seek:1.18.6`).
 
