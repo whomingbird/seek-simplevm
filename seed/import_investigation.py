@@ -164,6 +164,8 @@ def read_relative_url_root(compose_path=None):
         if match:
             value = match.group(1)
 
+    if value and value.strip().startswith("$"):
+        value = None  # unexpanded ${SEEK_SUBPATH}: .env is missing
     root = "/" + value.strip().strip("/") if value and value.strip().strip("/") else ""
     if root:
         print(f"RAILS_RELATIVE_URL_ROOT from {compose_path.name}: {root}")
