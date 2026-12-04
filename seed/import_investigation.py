@@ -126,7 +126,7 @@ def read_relative_url_root(compose_path=None):
     (e.g. it is still commented out). Uses PyYAML when installed, otherwise a
     simple line-based fallback that ignores commented-out lines.
     """
-    compose_path = Path(compose_path) if compose_path else Path(__file__).with_name("docker-compose.yml")
+    compose_path = Path(compose_path) if compose_path else Path(__file__).resolve().parent.parent / "compose" / "docker-compose.yml"
     if not compose_path.exists():
         print(f"No {compose_path.name} found next to the script - no relative URL root applied.")
         return ""
@@ -134,6 +134,16 @@ def read_relative_url_root(compose_path=None):
     text = compose_path.read_text(encoding="utf-8")
     key = "RAILS_RELATIVE_URL_ROOT"
     value = None
+
+    env_path = compose_path.with_name(".env")
+    if env_path.exists():
+        match = re.search(r"^\s*SEEK_SUBPATH\s*=\s*(\S+)", env_path.read_text(encoding="utf-8"), re.MULTILINE)
+        if match:
+            value = match.group(1)
+    if value and value.strip().strip("/"):
+        root = "/" + value.strip().strip("/")
+        print(f"RAILS_RELATIVE_URL_ROOT from {env_path.name}: {root}")
+        return root
 
     try:
         import yaml  # optional dependency

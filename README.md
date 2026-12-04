@@ -1,26 +1,103 @@
-Set of scripts to:
-* create a Seek instance adapted to SimpleVM ( https://simplevm.github.io/ ),
-* create an initial user and some sample data
-* migrate some actual data from Fairdom Hub ( https://fairdomhub.org/investigations/658 )
-* and an experimental Ansible to create an initial user (probably useless due to the easiest Rails method used above)
-  
-To run it:
+# SEEK in SimpleVM
+
+Run [FAIRDOM-SEEK](https://seek4science.org/) on a [de.NBI SimpleVM](https://simplevm.denbi.de/)
+"webservice" VM with one script. The instance gets a public URL from SimpleVM, the example data
+set, two accounts and, optionally, a FAIRDOMHub investigation copied in.
+
+This repository continues the work of Alain Becam in
+[abecam/prepare-seek4science](https://github.com/abecam/prepare-seek4science).
+Maintainer: Xiaoming Hu (HITS). Goal: a one-click SEEK research environment in SimpleVM.
+
+SEEK version: **1.18.6** (`fairdom/seek:1.18.6`).
+
+## Layout
+
+| Path | Purpose |
+|------|---------|
+| `compose/docker-compose.yml` | SEEK, workers, MySQL, Solr. SEEK on port 3838 under `${SEEK_SUBPATH}` |
+| `compose/.env.example` | Example of the `.env` the setup script writes |
+| `scripts/setup.sh` | One-shot setup on a fresh VM |
+| `scripts/get_subpath.sh` | Reads the sub-path from `/etc/simplevm/metadata.json` |
+| `seed/import_investigation.py` | Copies a FAIRDOMHub investigation into the new instance via the JSON API |
+| `seed/config.example.json` | Settings for the import script (copy to `seed/config.json` to change them) |
+
+## Quick start
+
+### 1. Create the webservice VM
+
+In the SimpleVM portal: *Virtual machines → Create webservice*. Flavour with at least
+4 vCPU / 8 GB RAM, image *webservice*, your SSH key. Wait until the VM is active; the
+*Research environment* tab shows the URL with the sub-path SimpleVM assigned, e.g.
+`https://simplevm-proxy-prod.denbi.dkfz.de/<name>_100`. The script reads it from the VM metadata,
+you do not need to copy it.
+
+### 2. Run the setup on the VM
+
+```bash
+git clone https://github.com/whomingbird/seek-simplevm.git
+seek-simplevm/scripts/setup.sh
 ```
-wget https://thebuoy.eu/sh/P3x (shortened)
-mv P3x runMe.sh
-chmod +x runMe.sh
-./runMe.sh
+
+The script reads the sub-path, writes `compose/.env`, creates the Docker volumes, starts the
+stack, waits until SEEK listens, seeds the example data and imports FAIRDOMHub investigation
+658. Expect 15–20 minutes. Follow along in a second terminal with `docker logs -f seek`.
+
+Options: `SEEK_SUBPATH=/name_100 scripts/setup.sh` overrides the metadata;
+`IMPORT_INVESTIGATION= scripts/setup.sh` skips the import. Run the script once per VM.
+
+### 3. Open SEEK
+
+Use the URL from the *Research environment* tab **with a trailing slash**:
+`https://simplevm-proxy-prod.denbi.dkfz.de/<name>_100/`.
+
+- *Authorization* **Active**: private, only you and invited users can open it, after a
+  LifeScience or Google login at the SimpleVM proxy.
+- *Authorization* **Inactive**: public for everyone with the link. Click the shield button to
+  switch.
+
+### 4. Log in and secure the instance
+
+| Login | Password | Role |
+|-------|----------|------|
+| admin | adminadmin | administrator |
+| guest | guestguest | normal user |
+
+Change the admin password before you make the instance public (profile menu → *Edit account*).
+Optionally set *Admin → Site configuration → site base host* to
+`https://simplevm-proxy-prod.denbi.dkfz.de`.
+
+The LifeScience login at the proxy does not log you into SEEK. SEEK accounts are local:
+register on the SEEK page or let the admin create accounts.
+
+## Operating
+
+```bash
+cd seek-simplevm/compose
+docker compose stop        # keep data
+docker compose up -d       # restart (assets are recompiled, a few minutes)
+docker compose down -v     # remove containers and volumes = all data
 ```
 
-It will not work fully, as the docker-compose needs to be adapted:
+Data lives in the Docker volumes `seek-filestore`, `seek-mysql-db`, `seek-solr-data` and
+`seek-cache` and survives a VM restart.
 
-In the commented line: # RAILS_RELATIVE_URL_ROOT: /stillcondor_100 "/stillcondor_100" needs to be replaced by the instance sub-path. And the line needs to be uncommented.
+## Troubleshooting
 
-Once adapted, Seek can be started again:
+| Symptom | Cause / fix |
+|---------|-------------|
+| Proxy shows "50x: An error occurred…" | SEEK not ready yet (wait for `Listening on` in `docker logs seek`), or the proxy backend is stale: recreate the connection configuration on the *Research environment* tab. On the VM `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:3838/<sub-path>/` should print 200. |
+| URL without sub-path gives 403 | Expected. Use the URL with sub-path and trailing slash. |
+| Links on the home page lose the sub-path | Pages were cached before the sub-path was set: `docker compose exec seek bundle exec rails runner 'Rails.cache.clear'` |
+| Script stops with "no location_url" | `sudo bash /etc/simplevm/utils/get_metadata.sh; cat /etc/simplevm/metadata.json`. If the field is missing, ask the SimpleVM helpdesk, or pass `SEEK_SUBPATH=/<name>_100`. |
+| No proxy requests reach SEEK | `docker exec seek tail /tmp/access.log`; only 172.x addresses means the request never reaches the VM: SimpleVM side (connection configuration, Ports tab). |
 
-```
-docker compose down
-docker compose up -d
-```
+## Known limitations
 
-*If* the Seek instance is public, it is strongly recommended to change the admin password.
+- No email on the VM: registration confirmation and notifications do not work.
+- Assets are recompiled at every container start because of the sub-path.
+- The FAIRDOMHub import is not idempotent and uses the seeded admin credentials.
+- SEEK 1.19 (Redis, Solid Queue, Solr config in the image) follows once the release image exists.
+
+## License
+
+MIT, see `LICENSE`.

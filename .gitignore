@@ -1,0 +1,6 @@
+compose/.env
+seed/config.json
+seed/_seek_migration_blobs/
+__pycache__/
+*.pyc
+.DS_Store
