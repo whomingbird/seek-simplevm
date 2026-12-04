@@ -1,12 +1,12 @@
 {
-  "SOURCE_BASE_URL": "https://fairdomhub.org",
+  "SOURCE_BASE_URL": "http://localhost:3000/",
   "SOURCE_AUTH": null,
   "DEST_BASE_URL": "http://localhost:3838/",
   "DEST_AUTH": ["admin", "adminadmin"],
   "DEST_HEADERS_EXTRA": {},
-  "INVESTIGATION_ID": 658,
+  "INVESTIGATION_ID": 1,
   "DEST_PROJECT_ID": 1,
   "DEST_POLICY_ACCESS": "download",
-  "DRY_RUN": false,
+  "DRY_RUN": true,
   "DOWNLOAD_DIR": "./_seek_migration_blobs"
 }
