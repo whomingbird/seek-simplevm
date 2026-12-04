@@ -14,7 +14,9 @@ SEEK version: **1.18.6** (`fairdom/seek:1.18.6`).
 
 | Path | Purpose |
 |------|---------|
-| `compose/docker-compose.yml` | SEEK, workers, MySQL, Solr. SEEK on port 3838 under `${SEEK_SUBPATH}` |
+| `compose/docker-compose.yml` | Upstream SEEK v1.18.6 compose (MySQL 8.4, Solr 8.11.4, health checks) with the SimpleVM deviations: port 3838, sub-path from `${SEEK_SUBPATH}` |
+| `compose/docker/db.env` | Database settings, copied from SEEK v1.18.6 |
+| `compose/solr/seek/conf/` | Solr configset, copied from SEEK v1.18.6 (`solr/seek/conf`) |
 | `compose/.env.example` | Example of the `.env` the setup script writes |
 | `scripts/setup.sh` | One-shot setup on a fresh VM |
 | `scripts/get_subpath.sh` | Reads the sub-path from `/etc/simplevm/metadata.json` |
@@ -41,6 +43,8 @@ seek-simplevm/scripts/setup.sh
 The script reads the sub-path, writes `compose/.env`, creates the Docker volumes, starts the
 stack, waits until SEEK listens, seeds the example data and imports FAIRDOMHub investigation
 658. Expect 15–20 minutes. Follow along in a second terminal with `docker logs -f seek`.
+
+Container names: `seek`, `seek-workers`, `seek-mysql`, `seek-solr`.
 
 Options: `SEEK_SUBPATH=/name_100 scripts/setup.sh` overrides the metadata;
 `IMPORT_INVESTIGATION= scripts/setup.sh` skips the import. Run the script once per VM.
