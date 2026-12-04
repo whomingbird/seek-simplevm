@@ -15,11 +15,15 @@ SEEK version: **1.18.6** (`fairdom/seek:1.18.6`).
 | Path | Purpose |
 |------|---------|
 | `compose/docker-compose.yml` | Upstream SEEK v1.18.6 compose (MySQL 8.4, Solr 8.11.4, health checks) with the SimpleVM deviations: port 3838, sub-path from `${SEEK_SUBPATH}` |
-| `compose/docker/db.env` | Database settings, copied from SEEK v1.18.6 |
+| `compose/docker/db.env.example` | Database settings; `setup.sh` copies it to `db.env` with generated passwords |
 | `compose/solr/seek/conf/` | Solr configset, copied from SEEK v1.18.6 (`solr/seek/conf`) |
 | `compose/.env.example` | Example of the `.env` the setup script writes |
-| `scripts/setup.sh` | One-shot setup on a fresh VM |
+| `scripts/setup.sh` | Setup on a fresh VM; safe to run again, every step skips itself when already done |
 | `scripts/get_subpath.sh` | Reads the sub-path from `/etc/simplevm/metadata.json` |
+| `scripts/apply_subpath.sh` | Writes the sub-path into `compose/.env` |
+| `scripts/boot.sh` | Run at every boot: re-applies the sub-path, clears cached pages if it changed, starts the stack |
+| `systemd/seek-simplevm.service` | Boot service installed by `setup.sh` |
+| `compose/.state/` | Generated admin password and markers, on the VM only |
 | `seed/import_investigation.py` | Copies a FAIRDOMHub investigation into the new instance via the JSON API |
 | `seed/config.example.json` | Settings for the import script (copy to `seed/config.json` to change them) |
 
@@ -40,14 +44,20 @@ git clone https://github.com/whomingbird/seek-simplevm.git
 seek-simplevm/scripts/setup.sh
 ```
 
-The script reads the sub-path, writes `compose/.env`, creates the Docker volumes, starts the
-stack, waits until SEEK listens, seeds the example data and imports FAIRDOMHub investigation
-658. Expect 15–20 minutes. Follow along in a second terminal with `docker logs -f seek`.
+The script installs jq and Docker if missing, reads the sub-path, writes `compose/.env`,
+generates the database passwords, creates the Docker volumes, starts the stack, waits until SEEK
+answers (progress every minute, gives up after 25 minutes), seeds the example data, imports
+FAIRDOMHub investigation 658, sets a random admin password and installs a boot service.
+Expect 10–20 minutes depending on the flavour. At the end it prints the URL and the admin
+password.
+
+The script can be run again at any time: steps that were already done are skipped, so a run
+that failed half-way can simply be repeated.
 
 Container names: `seek`, `seek-workers`, `seek-mysql`, `seek-solr`.
 
 Options: `SEEK_SUBPATH=/name_100 scripts/setup.sh` overrides the metadata;
-`IMPORT_INVESTIGATION= scripts/setup.sh` skips the import. Run the script once per VM.
+`IMPORT_INVESTIGATION= scripts/setup.sh` skips the import; `READY_TIMEOUT=3000` waits longer.
 
 ### 3. Open SEEK
 
@@ -59,16 +69,15 @@ Use the URL from the *Research environment* tab **with a trailing slash**:
 - *Authorization* **Inactive**: public for everyone with the link. Click the shield button to
   switch.
 
-### 4. Log in and secure the instance
+### 4. Log in
 
 | Login | Password | Role |
 |-------|----------|------|
-| admin | adminadmin | administrator |
+| admin | printed at the end of `setup.sh`, also in `compose/.state/admin_password` on the VM | administrator |
 | guest | guestguest | normal user |
 
-Change the admin password before you make the instance public (profile menu → *Edit account*).
-Optionally set *Admin → Site configuration → site base host* to
-`https://simplevm-proxy-prod.denbi.dkfz.de`.
+Note the admin password before you make the instance public. Optionally set
+*Admin → Site configuration → site base host* to `https://simplevm-proxy-prod.denbi.dkfz.de`.
 
 The LifeScience login at the proxy does not log you into SEEK. SEEK accounts are local:
 register on the SEEK page or let the admin create accounts.
@@ -83,7 +92,12 @@ docker compose down -v     # remove containers and volumes = all data
 ```
 
 Data lives in the Docker volumes `seek-filestore`, `seek-mysql-db`, `seek-solr-data` and
-`seek-cache` and survives a VM restart.
+`seek-cache` and survives a VM restart. After a reboot the boot service starts the stack again;
+`systemctl status seek-simplevm` shows what it did.
+
+A VM started from a **snapshot** of a set-up VM gets a new sub-path from SimpleVM. The boot
+service picks it up, clears the cached pages and starts SEEK under the new path; the data and
+the admin password from the snapshot are kept.
 
 ## Troubleshooting
 
@@ -99,7 +113,7 @@ Data lives in the Docker volumes `seek-filestore`, `seek-mysql-db`, `seek-solr-d
 
 - No email on the VM: registration confirmation and notifications do not work.
 - Assets are recompiled at every container start because of the sub-path.
-- The FAIRDOMHub import is not idempotent and uses the seeded admin credentials.
+- The FAIRDOMHub import needs network access to fairdomhub.org and runs only on the first setup.
 - SEEK 1.19 (Redis, Solid Queue, Solr config in the image) follows once the release image exists.
 
 ## License

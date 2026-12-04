@@ -59,6 +59,7 @@ services:
     environment:
       <<: *seek_base_env
       NO_ENTRYPOINT_WORKERS: 1
+      PUMA_WORKERS_NUM: ${PUMA_WORKERS_NUM:-2}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000${SEEK_SUBPATH}/up"]
       interval: 30s
