@@ -1,12 +1,13 @@
 [Unit]
 Description=SEEK on SimpleVM: apply the sub-path and start the compose stack
-After=docker.service network-online.target
+After=docker.service network-online.target simplevm-metadata-synchronizer.service
 Requires=docker.service
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+TimeoutStartSec=20min
 User=__USER__
 ExecStart=__REPO_DIR__/scripts/boot.sh
 

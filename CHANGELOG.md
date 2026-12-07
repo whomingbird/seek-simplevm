@@ -12,7 +12,9 @@
   password set after the seed, printed once and stored in `compose/.state/admin_password`.
 - Puma workers fixed to 2 (`PUMA_WORKERS_NUM` in `.env`).
 - Sub-path applied at every boot by `systemd/seek-simplevm.service` → `scripts/boot.sh`;
-  cached pages are cleared when it changed (snapshot support).
+  cached pages are cleared when it changed (snapshot support). The boot script waits for a
+  successful metadata fetch (up to `METADATA_WAIT`, default 600 s) because a VM from a snapshot
+  still carries the old `metadata.json` at boot.
 - FAIRDOMHub import optional (`IMPORT_INVESTIGATION`), its failure does not abort the setup.
 
 - Repository created from https://github.com/abecam/prepare-seek4science (Alain Becam).
